@@ -210,6 +210,13 @@ compilation and linking. GitHub Actions uses the same target on macOS.
 Run `norminette srcs inc tests` locally for the 42 style check. GitHub
 Actions includes it in the **Fractol CI** check.
 
+## Downloading the macOS build
+
+After a promotion to `master` passes CI, download `fractol-macos-*.tar.gz`
+from the **Artifacts** section of that GitHub Actions run. The filename
+identifies the Mac architecture. Extract the archive, keep the bundled
+SDL3 library beside the executable, and run `./fractol` from that folder.
+
 ## Contributing
 
 Branch from `dev` and open a pull request back into `dev`. To promote

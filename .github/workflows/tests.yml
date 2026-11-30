@@ -42,3 +42,36 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/fractol-norminette"
           "$RUNNER_TEMP/fractol-norminette/bin/python" -m pip install norminette==3.3.60
           "$RUNNER_TEMP/fractol-norminette/bin/norminette" srcs inc tests
+
+      - name: Package the tested macOS executable
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          package="fractol-macos-$(uname -m)"
+          staging=$(mktemp -d)
+          bundle="$staging/$package"
+          mkdir "$bundle"
+          cp fractol "$bundle/"
+
+          sdl_prefix=$(brew --prefix sdl3)
+          sdl_library=$(otool -L "$bundle/fractol" | awk '$1 ~ /\/libSDL3\.0\.dylib$/ { print $1 }')
+          cp -L "$sdl_prefix/lib/libSDL3.0.dylib" "$bundle/"
+          cp "$sdl_prefix/LICENSE.txt" "$bundle/SDL3-LICENSE.txt"
+          chmod u+w "$bundle/libSDL3.0.dylib"
+          install_name_tool -id '@loader_path/libSDL3.0.dylib' "$bundle/libSDL3.0.dylib"
+          install_name_tool -change "$sdl_library" '@executable_path/libSDL3.0.dylib' "$bundle/fractol"
+          codesign --force --sign - "$bundle/libSDL3.0.dylib"
+          codesign --force --sign - "$bundle/fractol"
+
+          tar -czf "$package.tar.gz" -C "$staging" "$package"
+          extracted=$(mktemp -d)
+          tar -xzf "$package.tar.gz" -C "$extracted"
+          sh tests/test_cli.sh "$extracted/$package/fractol"
+          echo "FRACTOL_ARCHIVE=$package.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Upload the macOS executable
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.FRACTOL_ARCHIVE }}
+          archive: false
+          if-no-files-found: error
